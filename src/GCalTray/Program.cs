@@ -20,22 +20,30 @@ internal static class Program
             return;
         }
 
-        using var mutex = new Mutex(initiallyOwned: true, InstanceMutex, out bool createdNew);
-        if (!createdNew)
-        {
-            // Экземпляр уже запущен: просим его показать календарь.
-            // Так работает ярлык на рабочем столе и повторный запуск exe — попап просто открывается.
-            try
-            {
-                using var showEvent = EventWaitHandle.OpenExisting(ShowEventName);
-                showEvent.Set();
-            }
-            catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException)
-            {
-                // Первый экземпляр ещё не успел создать событие — молча выходим.
-            }
+        // Отладочный флаг для QA: работать отдельным экземпляром, не трогая уже запущенный из трея.
+        bool isolated = Environment.GetEnvironmentVariable("GCALTRAY_ISOLATED") == "1";
 
-            return;
+        Mutex? mutex = null;
+        if (!isolated)
+        {
+            mutex = new Mutex(initiallyOwned: true, InstanceMutex, out bool createdNew);
+            if (!createdNew)
+            {
+                // Экземпляр уже запущен: просим его показать календарь.
+                // Так работает ярлык на рабочем столе и повторный запуск exe — попап просто открывается.
+                try
+                {
+                    using var showEvent = EventWaitHandle.OpenExisting(ShowEventName);
+                    showEvent.Set();
+                }
+                catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException)
+                {
+                    // Первый экземпляр ещё не успел создать событие — молча выходим.
+                }
+
+                mutex.Dispose();
+                return;
+            }
         }
 
         ApplicationConfiguration.Initialize();
@@ -45,5 +53,6 @@ internal static class Program
 
         using var context = new TrayContext(store, settings);
         Application.Run(context);
+        mutex?.Dispose();
     }
 }

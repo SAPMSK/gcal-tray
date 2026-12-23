@@ -35,7 +35,7 @@ internal sealed class TrayContext : ApplicationContext
         _tray = new NotifyIcon
         {
             Icon = _icon,
-            Text = "GCalTray — Google Calendar из трея",
+            Text = "GCalTray — календарь из трея",
             ContextMenuStrip = _menu,
             Visible = true,
         };
@@ -75,6 +75,18 @@ internal sealed class TrayContext : ApplicationContext
             };
             timer.Start();
         }
+        else if (Environment.GetEnvironmentVariable("GCALTRAY_OPEN_SETTINGS") == "1")
+        {
+            // Отладочный флаг: сразу открыть окно настроек (удобно для скриншотов и проверки рекламного слота).
+            var timer = new System.Windows.Forms.Timer { Interval = 500 };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                timer.Dispose();
+                OpenSettings();
+            };
+            timer.Start();
+        }
     }
 
     private static Icon LoadIcon()
@@ -107,8 +119,8 @@ internal sealed class TrayContext : ApplicationContext
         var openItem = new ToolStripMenuItem("Открыть календарь") { Font = new Font(menu.Font, FontStyle.Bold) };
         openItem.Click += (_, _) => ShowCalendar();
 
-        var browserItem = new ToolStripMenuItem("Открыть Google Calendar (сегодня)");
-        browserItem.Click += (_, _) => CalendarUrl.Open(CalendarUrl.ForDay(DateTime.Today, _settings.DefaultAccount));
+        var browserItem = new ToolStripMenuItem("Открыть календарь в браузере (сегодня)");
+        browserItem.Click += (_, _) => CalendarUrl.Open(CalendarUrl.ForSettings(_settings, DateTime.Today));
 
         var settingsItem = new ToolStripMenuItem("Настройки…");
         settingsItem.Click += (_, _) => OpenSettings();
@@ -191,11 +203,12 @@ internal sealed class TrayContext : ApplicationContext
     {
         _calendar.HideNow();
 
-        using var form = new SettingsForm(_settings, firstRun);
+        using var form = new SettingsForm(_settings, firstRun, _store.SettingsDirectory);
         var result = form.ShowDialog();
 
         if (result == DialogResult.OK)
         {
+            _settings.Provider = form.Result.Provider;
             _settings.Accounts = new List<string>(form.Result.Accounts);
             _settings.DefaultAccount = form.Result.DefaultAccount;
             _settings.HotkeyEnabled = form.Result.HotkeyEnabled;
@@ -212,7 +225,7 @@ internal sealed class TrayContext : ApplicationContext
         if (firstRun)
         {
             _tray.ShowBalloonTip(4000, "GCalTray запущен",
-                "Клик по иконке в трее открывает календарь. Клик по дате — Google Calendar на этот день.",
+                "Клик по иконке в трее открывает календарь. Клик по дате — выбранный календарь (Google или Яндекс) на этот день.",
                 ToolTipIcon.Info);
 
             // Сразу показываем календарь, чтобы было видно, что приложение работает и как оно выглядит.

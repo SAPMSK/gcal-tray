@@ -13,7 +13,7 @@ internal static class SelfInstaller
 {
     private const string AppFolderName = "GCalTray";
     private const string ExeName = "GCalTray.exe";
-    private const string ShortcutName = "Google Calendar (трей).lnk";
+    private const string ShortcutName = "Календарь (трей).lnk";
 
     /// <summary>Переменная окружения: 1 — не устанавливаться (отладка/тесты, запуск «как есть»).</summary>
     public const string NoInstallEnv = "GCALTRAY_NO_INSTALL";
@@ -103,7 +103,7 @@ internal static class SelfInstaller
             shortcut.TargetPath = InstalledExe;
             shortcut.WorkingDirectory = InstallDirectory;
             shortcut.IconLocation = InstalledExe + ",0";
-            shortcut.Description = "GCalTray — Google Calendar из трея";
+            shortcut.Description = "GCalTray — календарь из трея (Google / Яндекс)";
             shortcut.Save();
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException)

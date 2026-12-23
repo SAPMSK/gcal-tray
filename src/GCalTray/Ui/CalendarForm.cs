@@ -2,7 +2,7 @@ using GCalTray.Services;
 
 namespace GCalTray.Ui;
 
-/// <summary>Всплывающий календарь рядом с треем: клик по дате открывает Google Calendar на этой дате.</summary>
+/// <summary>Всплывающий календарь рядом с треем: клик по дате открывает выбранный календарь (Google или Яндекс) на этой дате.</summary>
 internal sealed class CalendarForm : Form
 {
     private const int FooterHeight = 36;
@@ -26,7 +26,7 @@ internal sealed class CalendarForm : Form
         _settings = settings;
         _theme = Theme.Current();
 
-        Text = "Google Calendar";
+        Text = "Календарь";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         TopMost = true;
@@ -68,7 +68,7 @@ internal sealed class CalendarForm : Form
         root.Controls.Add(footer);
         Controls.Add(root);
 
-        _toolTip.SetToolTip(_accountLabel, "Аккаунт, в котором откроется Google Calendar. Нажмите, чтобы сменить.");
+        _toolTip.SetToolTip(_accountLabel, "Календарь и аккаунт, в котором он откроется. Нажмите, чтобы сменить.");
 
         // Если система не дала попапу фокус (например, окно показано без участия пользователя),
         // окно не «зависнет» навсегда: через 10 секунд без активации закроется само.
@@ -128,14 +128,20 @@ internal sealed class CalendarForm : Form
 
     public void UpdateAccountLabel()
     {
+        if (Providers.IsYandex(_settings.Provider))
+        {
+            _accountLabel.Text = "Яндекс Календарь  ▾";
+            return;
+        }
+
         _accountLabel.Text = string.IsNullOrEmpty(_settings.DefaultAccount)
-            ? "Как в браузере  ▾"
+            ? "Google · как в браузере  ▾"
             : _settings.DefaultAccount + "  ▾";
     }
 
     private void OnDateActivated(object? sender, DateTime date)
     {
-        CalendarUrl.Open(CalendarUrl.ForDay(date, _settings.DefaultAccount));
+        CalendarUrl.Open(CalendarUrl.ForSettings(_settings, date));
         HideNow();
     }
 
@@ -143,38 +149,61 @@ internal sealed class CalendarForm : Form
     {
         var menu = new ContextMenuStrip { ShowImageMargin = false };
 
-        foreach (var account in _settings.Accounts)
+        // Переключение календаря: Google ↔ Яндекс.
+        foreach (var (id, title) in new[] { (Providers.Google, "Google Календарь"), (Providers.Yandex, "Яндекс Календарь") })
         {
-            var captured = account;
-            var item = new ToolStripMenuItem(captured)
+            var capturedId = id;
+            var providerItem = new ToolStripMenuItem(title)
             {
-                Checked = string.Equals(captured, _settings.DefaultAccount, StringComparison.OrdinalIgnoreCase),
+                Checked = Providers.Normalize(_settings.Provider) == capturedId,
             };
-            item.Click += (_, _) =>
+            providerItem.Click += (_, _) =>
             {
-                _settings.DefaultAccount = captured;
+                _settings.Provider = capturedId;
                 _store.Save(_settings);
                 UpdateAccountLabel();
             };
-            menu.Items.Add(item);
+            menu.Items.Add(providerItem);
         }
 
-        if (_settings.Accounts.Count > 0)
+        bool google = !Providers.IsYandex(_settings.Provider);
+        if (google)
         {
             menu.Items.Add(new ToolStripSeparator());
-        }
 
-        var browserItem = new ToolStripMenuItem("Как в браузере (без привязки)")
-        {
-            Checked = string.IsNullOrEmpty(_settings.DefaultAccount),
-        };
-        browserItem.Click += (_, _) =>
-        {
-            _settings.DefaultAccount = null;
-            _store.Save(_settings);
-            UpdateAccountLabel();
-        };
-        menu.Items.Add(browserItem);
+            foreach (var account in _settings.Accounts)
+            {
+                var captured = account;
+                var item = new ToolStripMenuItem(captured)
+                {
+                    Checked = string.Equals(captured, _settings.DefaultAccount, StringComparison.OrdinalIgnoreCase),
+                };
+                item.Click += (_, _) =>
+                {
+                    _settings.DefaultAccount = captured;
+                    _store.Save(_settings);
+                    UpdateAccountLabel();
+                };
+                menu.Items.Add(item);
+            }
+
+            if (_settings.Accounts.Count > 0)
+            {
+                menu.Items.Add(new ToolStripSeparator());
+            }
+
+            var browserItem = new ToolStripMenuItem("Как в браузере (без привязки)")
+            {
+                Checked = string.IsNullOrEmpty(_settings.DefaultAccount),
+            };
+            browserItem.Click += (_, _) =>
+            {
+                _settings.DefaultAccount = null;
+                _store.Save(_settings);
+                UpdateAccountLabel();
+            };
+            menu.Items.Add(browserItem);
+        }
 
         menu.Items.Add(new ToolStripSeparator());
         var settingsItem = new ToolStripMenuItem("Настройки…");

@@ -11,10 +11,10 @@
     <AssemblyName>GCalTray</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>GCalTray</Product>
     <AssemblyTitle>GCalTray</AssemblyTitle>
-    <Description>Google Calendar в один клик из трея Windows</Description>
+    <Description>Google и Яндекс Календарь в один клик из трея Windows</Description>
     <Copyright>MIT</Copyright>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <PublishTrimmed>false</PublishTrimmed>
