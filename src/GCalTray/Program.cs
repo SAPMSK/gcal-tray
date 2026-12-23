@@ -13,6 +13,13 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        // Простая установка: запущенный не из папки установки exe сам копирует себя туда,
+        // делает ярлык на рабочем столе и перезапускается уже из установленной копии.
+        if (SelfInstaller.TryInstallAndRelaunch())
+        {
+            return;
+        }
+
         using var mutex = new Mutex(initiallyOwned: true, InstanceMutex, out bool createdNew);
         if (!createdNew)
         {

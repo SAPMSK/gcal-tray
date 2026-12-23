@@ -16,7 +16,9 @@ internal sealed class CalendarForm : Form
     private readonly MonthView _view;
     private readonly Label _accountLabel;
     private readonly ToolTip _toolTip = new();
+    private readonly System.Windows.Forms.Timer _idleTimer = new() { Interval = 10000 };
     private float _scale = 1f;
+    private bool _wasActivated;
 
     public CalendarForm(SettingsStore store, AppSettings settings)
     {
@@ -67,6 +69,18 @@ internal sealed class CalendarForm : Form
         Controls.Add(root);
 
         _toolTip.SetToolTip(_accountLabel, "Аккаунт, в котором откроется Google Calendar. Нажмите, чтобы сменить.");
+
+        // Если система не дала попапу фокус (например, окно показано без участия пользователя),
+        // окно не «зависнет» навсегда: через 10 секунд без активации закроется само.
+        _idleTimer.Tick += (_, _) =>
+        {
+            _idleTimer.Stop();
+            if (Visible && !_wasActivated)
+            {
+                HideNow();
+            }
+        };
+
         UpdateAccountLabel();
     }
 
@@ -80,6 +94,7 @@ internal sealed class CalendarForm : Form
         ApplyScale();
         UpdateAccountLabel();
         _view.GoToToday();
+        _wasActivated = false;
 
         var area = Screen.FromPoint(Cursor.Position).WorkingArea;
         int margin = Dpi.Scaled(EdgeMargin);
@@ -88,6 +103,8 @@ internal sealed class CalendarForm : Form
         Show();
         Activate();
         _view.Focus();
+        _idleTimer.Stop();
+        _idleTimer.Start();
     }
 
     private void ApplyScale()
@@ -175,10 +192,19 @@ internal sealed class CalendarForm : Form
     protected override void OnDeactivate(EventArgs e)
     {
         base.OnDeactivate(e);
-        if (Visible)
+        // Скрываем только если окно реально было активно: иначе при отказе Windows отдать фокус
+        // (хоткей/ярлык при активном чужом окне) попап закрывался бы сразу после появления.
+        if (Visible && _wasActivated)
         {
             HideNow();
         }
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        _wasActivated = true;
+        _idleTimer.Stop();
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -244,6 +270,7 @@ internal sealed class CalendarForm : Form
         if (disposing)
         {
             _toolTip.Dispose();
+            _idleTimer.Dispose();
         }
 
         base.Dispose(disposing);
